@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - `rtlb compare A.json B.json` compares two `--json` exports offline, with absolute and percent changes.
+- `--json` exports a `histogram` for every entry in `threads`, next to the merged one.
 
 ## [1.0.0] - 2026-11-04
 
