@@ -87,7 +87,7 @@ void json_stats(std::ostream& out, const Summary& s, std::uint64_t overruns) {
 
 struct Totals {
     Summary stats;
-    std::uint64_t overruns;
+    std::uint64_t overruns = 0;
 };
 
 enum class Change : std::uint8_t { Hide, Show };
