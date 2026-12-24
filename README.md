@@ -194,8 +194,10 @@ JSON (`--json`) top-level keys:
 | `tool`, `version`, `mode` | Producer, version, `live` / `simulate` / `replay` |
 | `config` | Threads, interval, duration, requested policy/priority, loads, histogram geometry, seed |
 | `warnings` | Fallbacks that happened (policy, pinning, mlock) |
-| `threads[]`, `total` | Same statistics as the CSV; `threads[]` also has `id`, `cpu`, `policy`, `priority` |
-| `histogram` | `bucket_us`, `overflow` count, non-empty `bins` as `[lower_edge_us, count]` |
+| `threads[]`, `total` | Same statistics as the CSV; `threads[]` also has `id`, `cpu`, `policy`, `priority` and its own `histogram` |
+| `histogram` | All threads merged: `bucket_us`, `overflow` count, non-empty `bins` as `[lower_edge_us, count]` |
+
+`threads[].histogram` has the same shape as the merged `histogram`, so an outlier can be traced to the thread and CPU that saw it. Its `bins` and `overflow` add up to that thread's `samples`; a thread without samples has empty `bins`.
 
 Replay input: plain text, one latency in microseconds per line (`12.5`); blank lines and `#` comments are ignored.
 
@@ -245,7 +247,7 @@ Spinning real-time threads can starve kernel threads; keep the priority below IR
 ├── tests/                  dependency-free unit tests (test.hpp harness)
 ├── examples/latencies.txt  sample recording for --replay
 ├── docs/                   demo recording (GIF + asciicast), Pages landing page
-├── scripts/                demo recording and coverage-badge helpers
+├── scripts/                demo recording, coverage-badge and export-check helpers
 ├── Doxyfile                API documentation configuration
 ├── .clang-tidy             static-analysis configuration
 ├── CHANGELOG.md, CONTRIBUTING.md, SECURITY.md
@@ -260,7 +262,7 @@ Spinning real-time threads can starve kernel threads; keep the priority below IR
 - [x] Policy comparison mode, simulation and replay modes, CI with sanitizers
 - [x] Static analysis, CodeQL, coverage, API docs and tagged releases
 - [x] Compare two exported JSON files offline
-- [ ] Per-thread histograms in the JSON export
+- [x] Per-thread histograms in the JSON export
 - [ ] Optional ftrace marker on worst-case latency
 
 ## License
