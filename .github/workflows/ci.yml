@@ -31,6 +31,10 @@ jobs:
           ./build/rtlb --simulate --policy fifo --load cpu --json fifo.json
           ./build/rtlb --simulate --policy other --load cpu --json other.json
           ./build/rtlb compare fifo.json other.json
+      - name: Per-thread histograms add up in the JSON export
+        run: |
+          ./build/rtlb --simulate --threads 3 --load cpu --max-us 50 --json threads.json
+          python3 scripts/check_export.py threads.json
 
   sanitizers:
     name: ASan + UBSan
