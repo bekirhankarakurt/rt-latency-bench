@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <cstdint>
 #include <sstream>
+#include <string>
 
 #include "rtlb/report.hpp"
 #include "test.hpp"
@@ -61,6 +63,30 @@ TEST(json_is_balanced_and_complete) {
     CHECK(text.find("\"policy\": \"fifo\", \"priority\": 80") != std::string::npos);
     CHECK(text.find("\"bins\": [[") != std::string::npos);
     CHECK(text.find("quote \\\" and \\\\ slash") != std::string::npos);
+}
+
+TEST(json_has_a_histogram_per_thread_and_a_merged_one) {
+    Report r;
+    r.config.threads = 3;
+    r.config.bucket_us = 2;
+    r.config.max_us = 10;
+    for (unsigned id = 0; id < 3; ++id) r.threads.emplace_back(id, Histogram(2000, 10000));
+    for (const std::int64_t ns : {1000, 3000, 3500}) r.threads[0].hist.record(ns);
+    for (const std::int64_t ns : {2000, 9999, 10000}) r.threads[1].hist.record(ns);
+    std::ostringstream out;
+    write_json(out, r);
+    const std::string text = out.str();
+    const auto has = [&text](const char* part) { return text.find(part) != std::string::npos; };
+    // Bin edges, the first overflowing value and a thread that recorded nothing.
+    CHECK(has(R"("overruns": 0, "histogram": {"bucket_us": 2, "overflow": 0, "bins": [[0.000, 1], [2.000, 2]]}},)"
+              "\n    {\"id\": 1,"));
+    CHECK(has(R"("overruns": 0, "histogram": {"bucket_us": 2, "overflow": 1, "bins": [[2.000, 1], [8.000, 1]]}},)"
+              "\n    {\"id\": 2,"));
+    CHECK(has(R"("overruns": 0, "histogram": {"bucket_us": 2, "overflow": 0, "bins": []}})"
+              "\n  ],"));
+    CHECK(has("\n  \"histogram\": {\"bucket_us\": 2, \"overflow\": 1, "
+              "\"bins\": [[0.000, 1], [2.000, 3], [8.000, 1]]}\n}\n"));
+    CHECK_EQ(parse_export(text).threads, 3u);
 }
 
 TEST(ascii_histogram_draws_bars) {

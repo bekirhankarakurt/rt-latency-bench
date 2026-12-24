@@ -17,7 +17,7 @@ void print_comparison(std::ostream& out, const Report& a, const Report& b);
 void print_comparison(std::ostream& out, const ExportedRun& a, const ExportedRun& b);
 /// One row per thread plus an `all` row; values in microseconds.
 void write_csv(std::ostream& out, const Report& report);
-/// Configuration, per-thread and aggregate statistics, and the non-empty histogram bins.
+/// Configuration, per-thread and aggregate statistics, each with its non-empty histogram bins.
 void write_json(std::ostream& out, const Report& report);
 
 }  // namespace rtlb

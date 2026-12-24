@@ -85,6 +85,21 @@ void json_stats(std::ostream& out, const Summary& s, std::uint64_t overruns) {
         << ", \"p999_us\": " << us3(static_cast<double>(s.p999_ns)) << ", \"overruns\": " << overruns;
 }
 
+/// Only non-empty bins are written, so the size follows the data and not the histogram range.
+void json_histogram(std::ostream& out, const Histogram& histogram) {
+    out << R"("histogram": {"bucket_us": )" << histogram.bucket_ns() / 1000 << R"(, "overflow": )"
+        << histogram.overflow() << R"(, "bins": [)";
+    bool first = true;
+    for (std::size_t i = 0; i < histogram.bins().size(); ++i) {
+        if (histogram.bins()[i] == 0) continue;
+        out << (first ? "" : ", ") << '['
+            << us3(static_cast<double>(i) * static_cast<double>(histogram.bucket_ns())) << ", "
+            << histogram.bins()[i] << ']';
+        first = false;
+    }
+    out << "]}";
+}
+
 struct Totals {
     Summary stats;
     std::uint64_t overruns = 0;
@@ -289,25 +304,16 @@ void write_json(std::ostream& out, const Report& report) {
         out << R"(    {"id": )" << rows[i].thread << R"(, "cpu": )" << rows[i].cpu << R"(, "policy": ")"
             << rows[i].policy_name << R"(", "priority": )" << rows[i].priority << ", ";
         json_stats(out, rows[i].stats, rows[i].overruns);
+        out << ", ";
+        json_histogram(out, report.threads[i].hist);
         out << (i + 2 < rows.size() ? "},\n" : "}\n");
     }
     out << "  ],\n"
         << R"(  "total": {)";
     json_stats(out, rows.back().stats, rows.back().overruns);
-    out << "},\n";
-
-    const Histogram total = merged_histogram(report);
-    out << R"(  "histogram": {"bucket_us": )" << c.bucket_us << R"(, "overflow": )" << total.overflow()
-        << R"(, "bins": [)";
-    bool first = true;
-    for (std::size_t i = 0; i < total.bins().size(); ++i) {
-        if (total.bins()[i] == 0) continue;
-        out << (first ? "" : ", ") << '['
-            << us3(static_cast<double>(i) * static_cast<double>(total.bucket_ns())) << ", "
-            << total.bins()[i] << ']';
-        first = false;
-    }
-    out << "]}\n}\n";
+    out << "},\n  ";
+    json_histogram(out, merged_histogram(report));
+    out << "\n}\n";
 }
 
 }  // namespace rtlb
