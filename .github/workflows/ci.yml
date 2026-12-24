@@ -26,6 +26,11 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Smoke run
         run: ./build/rtlb --simulate --threads 2 --duration 2 --histogram
+      - name: Offline comparison smoke run
+        run: |
+          ./build/rtlb --simulate --policy fifo --load cpu --json fifo.json
+          ./build/rtlb --simulate --policy other --load cpu --json other.json
+          ./build/rtlb compare fifo.json other.json
 
   sanitizers:
     name: ASan + UBSan

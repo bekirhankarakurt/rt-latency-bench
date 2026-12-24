@@ -97,6 +97,7 @@ sudo ./build/rtlb -t 2 -a 0-1 --mlock -d 10  # real SCHED_FIFO measurement
 ```text
 rtlb [run] [options]       measure wake-up latency
 rtlb compare [options]     run twice (--policy vs --vs) and print the difference
+rtlb compare A.json B.json compare two --json exports without measuring
 ```
 
 | Option | Default | Description |
@@ -120,6 +121,8 @@ rtlb compare [options]     run twice (--policy vs --vs) and print the difference
 | `--replay FILE` | none | Replay recorded latencies (µs, one per line, `#` comments) |
 | `--vs P` | other | Policy of the second run in `compare` |
 
+`rtlb compare A.json B.json` reads two files written by `--json` and prints the usual comparison table with an extra `change` column (percent relative to A; `-` when A is zero). It runs no measurement and needs no privileges. Settings that differ between the runs are listed below the table. Malformed files, exports from another major version, runs without samples, and runs of different modes (such as live against simulated) are rejected with status 1.
+
 Exit status: `0` ok, `1` runtime error, `2` usage error, `3` threshold exceeded.
 
 ### Recipes
@@ -140,6 +143,11 @@ sudo ./build/rtlb -a 1 --mlock -d 300 --threshold-us 200 --csv nightly.csv
 # 5. Analyse a recording or test tooling without hardware
 ./build/rtlb --replay examples/latencies.txt --histogram
 ./build/rtlb --simulate -t 4 -l cpu --seed 7 --json sim.json
+
+# 6. Compare two saved runs, for example before and after a kernel change
+sudo ./build/rtlb -a 2 -l cpu -d 60 --json before.json
+sudo ./build/rtlb -a 2 -l cpu -d 60 --json after.json
+./build/rtlb compare before.json after.json
 ```
 
 ## Architecture
@@ -194,11 +202,11 @@ Replay input: plain text, one latency in microseconds per line (`12.5`); blank l
 ## Testing
 
 ```bash
-ctest --test-dir build --output-on-failure                    # 7 suites, no external framework
+ctest --test-dir build --output-on-failure                    # 8 suites, no external framework
 cmake -S . -B build-asan -DRTLB_SANITIZE=ON -DRTLB_WERROR=ON && cmake --build build-asan -j && ctest --test-dir build-asan
 ```
 
-Suites cover the histogram maths, CLI parsing, platform wrappers, simulator and replay, load generators (including cleanup of the IO scratch file), the runner (live runs use `SCHED_OTHER` or tolerate fallback, so they pass unprivileged) and every output format. CI builds with GCC and Clang with `-Werror`, runs an ASan/UBSan job, clang-tidy (`.clang-tidy`), cppcheck, CodeQL and line coverage (published with the API docs to GitHub Pages).
+Suites cover the histogram maths, CLI parsing, platform wrappers, simulator and replay, load generators (including cleanup of the IO scratch file), the runner (live runs use `SCHED_OTHER` or tolerate fallback, so they pass unprivileged), every output format and the JSON export parser. CI builds with GCC and Clang with `-Werror`, runs an ASan/UBSan job, clang-tidy (`.clang-tidy`), cppcheck, CodeQL and line coverage (published with the API docs to GitHub Pages).
 
 ## Troubleshooting / FAQ
 
@@ -232,6 +240,7 @@ Spinning real-time threads can starve kernel threads; keep the priority below IR
 │   ├── simulator.cpp       synthetic latency model
 │   ├── replay.cpp          recorded-latency loader
 │   ├── runner.cpp          live / simulated / replay orchestration
+│   ├── exported_run.cpp    strict reader for --json exports
 │   └── report.cpp          table, ASCII histogram, CSV, JSON, comparison
 ├── tests/                  dependency-free unit tests (test.hpp harness)
 ├── examples/latencies.txt  sample recording for --replay
@@ -250,7 +259,7 @@ Spinning real-time threads can starve kernel threads; keep the priority below IR
 - [x] Histogram with min/avg/max/p50/p99/p99.9, ASCII view, CSV and JSON export
 - [x] Policy comparison mode, simulation and replay modes, CI with sanitizers
 - [x] Static analysis, CodeQL, coverage, API docs and tagged releases
-- [ ] Compare two exported JSON files offline
+- [x] Compare two exported JSON files offline
 - [ ] Per-thread histograms in the JSON export
 - [ ] Optional ftrace marker on worst-case latency
 

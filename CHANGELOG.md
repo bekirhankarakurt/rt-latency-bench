@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `rtlb compare A.json B.json` compares two `--json` exports offline, with absolute and percent changes.
+
 ## [1.0.0] - 2026-11-04
 
 ### Added
