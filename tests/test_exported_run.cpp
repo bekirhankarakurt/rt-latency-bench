@@ -54,7 +54,7 @@ bool contains(const std::string& text, const std::string& part) {
 
 /// A hand-written export with easily replaceable values.
 const std::string kMinimal =
-    R"({"tool": "rt-latency-bench", "version": ")" RTLB_VERSION R"(", "mode": "live",
+    std::string(R"({"tool": "rt-latency-bench", "version": ")") + RTLB_VERSION + R"(", "mode": "live",
 "config": {"interval_us": 1000, "duration_s": 5.000, "loads": [], "bucket_us": 1},
 "warnings": [],
 "threads": [{"policy": "fifo", "priority": 80}],
