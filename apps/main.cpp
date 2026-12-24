@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "rtlb/cli.hpp"
+#include "rtlb/exported_run.hpp"
 #include "rtlb/report.hpp"
 #include "rtlb/runner.hpp"
 
@@ -65,6 +66,14 @@ int compare_command(const rtlb::Config& config) {
     return 0;
 }
 
+int compare_files_command(const std::vector<std::string>& files) {
+    const rtlb::ExportedRun a = rtlb::load_export_file(files.at(0));
+    const rtlb::ExportedRun b = rtlb::load_export_file(files.at(1));
+    rtlb::require_comparable(a, b);
+    rtlb::print_comparison(std::cout, a, b);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -85,6 +94,8 @@ int main(int argc, char** argv) {
             case rtlb::Command::Compare:
                 install_interrupt_handler();
                 return compare_command(parsed.config);
+            case rtlb::Command::CompareFiles:
+                return compare_files_command(parsed.files);
             case rtlb::Command::Run:
                 install_interrupt_handler();
                 return run_command(parsed.config);

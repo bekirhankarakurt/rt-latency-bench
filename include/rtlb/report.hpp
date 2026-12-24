@@ -2,6 +2,7 @@
 
 #include <ostream>
 
+#include "rtlb/exported_run.hpp"
 #include "rtlb/runner.hpp"
 
 namespace rtlb {
@@ -12,6 +13,8 @@ void print_report(std::ostream& out, const Report& report);
 void print_histogram(std::ostream& out, const Report& report);
 /// Side-by-side aggregate metrics of two runs.
 void print_comparison(std::ostream& out, const Report& a, const Report& b);
+/// Same for two exported runs, plus the relative change and any differing settings.
+void print_comparison(std::ostream& out, const ExportedRun& a, const ExportedRun& b);
 /// One row per thread plus an `all` row; values in microseconds.
 void write_csv(std::ostream& out, const Report& report);
 /// Configuration, per-thread and aggregate statistics, and the non-empty histogram bins.

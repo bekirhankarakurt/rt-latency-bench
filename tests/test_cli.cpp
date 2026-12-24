@@ -63,6 +63,19 @@ TEST(subcommands_and_help) {
     CHECK(usage().find("compare") != std::string::npos);
 }
 
+TEST(compare_accepts_two_exported_files) {
+    const ParseResult r = parse({"compare", "a.json", "b.json"});
+    CHECK(r.error.empty());
+    CHECK(r.command == Command::CompareFiles);
+    CHECK((r.files == std::vector<std::string>{"a.json", "b.json"}));
+    CHECK(!parse({"compare", "a.json"}).error.empty());
+    CHECK(!parse({"compare", "a.json", "b.json", "c.json"}).error.empty());
+    CHECK(!parse({"compare", "a.json", "--mlock"}).error.empty());
+    CHECK(!parse({"compare", "--mlock", "a.json", "b.json"}).error.empty());
+    CHECK(!parse({"a.json", "b.json"}).error.empty());
+    CHECK(parse({"compare"}).command == Command::Compare);
+}
+
 TEST(invalid_input_reports_errors) {
     CHECK(!parse({"--bogus"}).error.empty());
     CHECK(!parse({"--threads"}).error.empty());
