@@ -143,6 +143,14 @@ std::string consume(const std::vector<std::string>& args, std::size_t& i, ParseR
 
 ParseResult parse_args(const std::vector<std::string>& args) {
     ParseResult result;
+    if (args.size() > 1 && args[0] == "compare" && args[1].rfind('-', 0) != 0) {
+        result.command = Command::CompareFiles;
+        result.files.assign(args.begin() + 1, args.end());
+        if (result.files.size() != 2 || result.files[1].rfind('-', 0) == 0) {
+            result.error = "comparing exports takes exactly two JSON files and no options";
+        }
+        return result;
+    }
     std::size_t i = 0;
     if (!args.empty() && (args[0] == "run" || args[0] == "compare")) {
         result.command = args[0] == "compare" ? Command::Compare : Command::Run;
@@ -170,6 +178,7 @@ std::string usage() {
 Usage:
   rtlb [run] [options]        measure wake-up latency
   rtlb compare [options]      run twice (--policy vs --vs) and print the difference
+  rtlb compare A.json B.json  compare two --json exports without measuring
 
 Timing:
   -t, --threads N         measurement threads (default 1)

@@ -24,10 +24,10 @@ std::string describe_policy(Policy policy, int priority) {
                                    : std::string(to_string(policy)) + "/" + std::to_string(priority);
 }
 
-std::string load_text(const Config& config) {
-    if (config.loads.empty()) return "none";
+std::string load_text(const std::vector<LoadKind>& loads) {
+    if (loads.empty()) return "none";
     std::string text;
-    for (const LoadKind kind : config.loads) {
+    for (const LoadKind kind : loads) {
         text += (text.empty() ? "" : ",") + std::string(to_string(kind));
     }
     return text;
@@ -85,13 +85,57 @@ void json_stats(std::ostream& out, const Summary& s, std::uint64_t overruns) {
         << ", \"p999_us\": " << us3(static_cast<double>(s.p999_ns)) << ", \"overruns\": " << overruns;
 }
 
+struct Totals {
+    Summary stats;
+    std::uint64_t overruns;
+};
+
+enum class Change : std::uint8_t { Hide, Show };
+
+std::string percent_change(double from, double to) {
+    if (from <= 0.0) return "-";
+    const std::string text = fixed((to - from) / from * 100.0, 1);
+    return (text == "-0.0" ? std::string("0.0") : text) + "%";
+}
+
+void print_metrics(std::ostream& out, const Totals& a, const Totals& b, Change change) {
+    out << std::left << std::setw(10) << "metric" << std::right << std::setw(12) << "A (us)"
+        << std::setw(12) << "B (us)" << std::setw(12) << "B - A" << std::setw(10) << "B / A";
+    if (change == Change::Show) out << std::setw(11) << "change";
+    out << "\n";
+
+    const auto line = [&out, change](const char* name, double va, double vb) {
+        out << std::left << std::setw(10) << name << std::right << std::setw(12) << us1(va)
+            << std::setw(12) << us1(vb) << std::setw(12) << us1(vb - va) << std::setw(10)
+            << (va > 0.0 ? fixed(vb / va, 2) + "x" : std::string("-"));
+        if (change == Change::Show) out << std::setw(11) << percent_change(va, vb);
+        out << "\n";
+    };
+    const Summary& sa = a.stats;
+    const Summary& sb = b.stats;
+    line("min", static_cast<double>(sa.min_ns), static_cast<double>(sb.min_ns));
+    line("avg", sa.avg_ns, sb.avg_ns);
+    line("p50", static_cast<double>(sa.p50_ns), static_cast<double>(sb.p50_ns));
+    line("p99", static_cast<double>(sa.p99_ns), static_cast<double>(sb.p99_ns));
+    line("p99.9", static_cast<double>(sa.p999_ns), static_cast<double>(sb.p999_ns));
+    line("max", static_cast<double>(sa.max_ns), static_cast<double>(sb.max_ns));
+    out << std::left << std::setw(10) << "overruns" << std::right << std::setw(12) << a.overruns
+        << std::setw(12) << b.overruns << "\n";
+}
+
+void print_exported_side(std::ostream& out, const char* name, const ExportedRun& run) {
+    out << name << " = " << describe_policy(run.policy, run.priority) << " | threads=" << run.threads
+        << " | interval=" << run.interval_us << " us | duration=" << fixed(run.duration_s, 1)
+        << " s | load=" << load_text(run.loads) << " | samples=" << run.total.samples << "\n";
+}
+
 }  // namespace
 
 void print_report(std::ostream& out, const Report& report) {
     const Config& c = report.config;
     out << "rt-latency-bench " << RTLB_VERSION << " | mode=" << to_string(report.mode)
         << " | policy=" << describe_policy(c.policy, c.priority) << " | interval=" << c.interval_us
-        << " us | duration=" << fixed(c.duration_s, 1) << " s | load=" << load_text(c) << "\n\n";
+        << " us | duration=" << fixed(c.duration_s, 1) << " s | load=" << load_text(c.loads) << "\n\n";
 
     static constexpr int kWidths[] = {6, 4, 9, 9, 9, 9, 9, 9, 9, 9};
     const char* const heads[] = {"thread", "cpu", "policy", "samples", "min_us", "avg_us",
@@ -176,30 +220,36 @@ void print_comparison(std::ostream& out, const Report& a, const Report& b) {
     const ThreadResult& tb = b.threads.front();
     out << "rt-latency-bench " << RTLB_VERSION << " compare | mode=" << to_string(a.mode)
         << " | threads=" << c.threads << " | interval=" << c.interval_us
-        << " us | load=" << load_text(c) << "\n";
+        << " us | load=" << load_text(c.loads) << "\n";
     out << "A = " << describe_policy(ta.policy, ta.priority) << "   B = "
         << describe_policy(tb.policy, tb.priority) << "\n\n";
-    out << std::left << std::setw(10) << "metric" << std::right << std::setw(12) << "A (us)"
-        << std::setw(12) << "B (us)" << std::setw(12) << "B - A" << std::setw(10) << "B / A" << "\n";
-
-    const Summary sa = summarize(merged_histogram(a));
-    const Summary sb = summarize(merged_histogram(b));
-    const auto line = [&out](const char* name, double va, double vb) {
-        out << std::left << std::setw(10) << name << std::right << std::setw(12) << us1(va)
-            << std::setw(12) << us1(vb) << std::setw(12) << us1(vb - va) << std::setw(10)
-            << (va > 0.0 ? fixed(vb / va, 2) + "x" : std::string("-")) << "\n";
-    };
-    line("min", static_cast<double>(sa.min_ns), static_cast<double>(sb.min_ns));
-    line("avg", sa.avg_ns, sb.avg_ns);
-    line("p50", static_cast<double>(sa.p50_ns), static_cast<double>(sb.p50_ns));
-    line("p99", static_cast<double>(sa.p99_ns), static_cast<double>(sb.p99_ns));
-    line("p99.9", static_cast<double>(sa.p999_ns), static_cast<double>(sb.p999_ns));
-    line("max", static_cast<double>(sa.max_ns), static_cast<double>(sb.max_ns));
-    out << std::left << std::setw(10) << "overruns" << std::right << std::setw(12)
-        << total_overruns(a) << std::setw(12) << total_overruns(b) << "\n";
+    print_metrics(out, {summarize(merged_histogram(a)), total_overruns(a)},
+                  {summarize(merged_histogram(b)), total_overruns(b)}, Change::Hide);
     for (const Report* report : {&a, &b}) {
         for (const std::string& warning : report->warnings) out << "warning: " << warning << "\n";
     }
+}
+
+void print_comparison(std::ostream& out, const ExportedRun& a, const ExportedRun& b) {
+    out << "rt-latency-bench " << RTLB_VERSION << " compare | exported runs | mode="
+        << to_string(a.mode) << "\n";
+    print_exported_side(out, "A", a);
+    print_exported_side(out, "B", b);
+    out << "\n";
+    print_metrics(out, {a.total, a.overruns}, {b.total, b.overruns}, Change::Show);
+
+    const std::vector<std::string> differences = differing_settings(a, b);
+    if (!differences.empty()) {
+        out << "note: the runs also differ in";
+        const char* separator = " ";
+        for (const std::string& name : differences) {
+            out << separator << name;
+            separator = ", ";
+        }
+        out << "\n";
+    }
+    for (const std::string& warning : a.warnings) out << "warning (A): " << warning << "\n";
+    for (const std::string& warning : b.warnings) out << "warning (B): " << warning << "\n";
 }
 
 void write_csv(std::ostream& out, const Report& report) {

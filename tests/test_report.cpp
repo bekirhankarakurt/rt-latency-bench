@@ -81,4 +81,31 @@ TEST(comparison_shows_every_metric) {
     CHECK(text.find("B = other") != std::string::npos);
 }
 
+TEST(exported_comparison_shows_absolute_and_relative_change) {
+    ExportedRun a;
+    a.threads = 1;
+    a.interval_us = 1000;
+    a.policy = Policy::Fifo;
+    a.priority = 80;
+    a.total = {100, 0, 20000.0, 80000, 10000, 40000, 50000};
+    ExportedRun b = a;
+    b.policy = Policy::Other;
+    b.interval_us = 500;
+    b.total = {100, 5000, 30000.0, 60000, 10000, 40000, 100000};
+    b.warnings = {"memory not locked: test"};
+    std::ostringstream out;
+    print_comparison(out, a, b);
+    const std::string text = out.str();
+    const auto has = [&text](const char* part) { return text.find(part) != std::string::npos; };
+    CHECK(has("A = fifo/80"));
+    CHECK(has("B = other"));
+    CHECK(has("min                0.0         5.0         5.0         -          -\n"));
+    CHECK(has("avg               20.0        30.0        10.0     1.50x      50.0%\n"));
+    CHECK(has("p99               40.0        40.0         0.0     1.00x       0.0%\n"));
+    CHECK(has("p99.9             50.0       100.0        50.0     2.00x     100.0%\n"));
+    CHECK(has("max               80.0        60.0       -20.0     0.75x     -25.0%\n"));
+    CHECK(has("note: the runs also differ in interval\n"));
+    CHECK(has("warning (B): memory not locked: test"));
+}
+
 RTLB_TEST_MAIN()
